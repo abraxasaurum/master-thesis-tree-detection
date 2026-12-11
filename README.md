@@ -21,9 +21,12 @@ tree condition, height and diameter at breast height (DBH).
 
 | Set | Crown polygons | Use |
 |---|---|---|
-| Training / validation | 449 | model training |
-| Test | 80 | independent evaluation |
-| Merged table | 529 | adds polygon area and crown radius; basis for the DBH models |
+| Training / validation | 482 | model training |
+| Test | 80 | evaluation; tree-level split within the same tiles |
+| Total | 562 | three tiles: pine 292, Douglas fir 173, beech 97 |
+
+A merged attribute table adds polygon area and crown radius to the ground truth and is the
+basis for the DBH models.
 
 The raw data are not included. The expected file layout is described in
 [`data_description/DATA_STRUCTURE.md`](data_description/DATA_STRUCTURE.md).
