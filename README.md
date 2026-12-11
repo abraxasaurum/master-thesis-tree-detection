@@ -1,128 +1,135 @@
-# Master Thesis – Tree Crown Detection and Downstream Forest Metrics
+# Master thesis: tree crown detection and downstream forest metrics
 
-This repository contains all scripts used for the experimental workflows of the master thesis
-"Evaluation of Tree Crown Delineation Models with Subsequent Species, Vitality, and Allometric Classification".
+Scripts for the experiments of my master thesis *"Evaluation of Tree Crown Delineation Models
+with Subsequent Species, Vitality, and Allometric Classification"*.
 
-The code is organized into two main processing pipelines and accompanying R-based statistical analyses.
+The thesis compares three deep-learning models for delineating individual tree crowns in UAV
+imagery, and then tests how well the detected crowns can be used further: for tree species,
+tree condition, height and diameter at breast height (DBH).
 
----
+## Study data
 
-## Pipeline 1 – Tree Crown Detection
+- **Britz research site.** Three UAV tiles, one per dominant species: pine, Douglas fir, beech.
+- **Marteloscope plot.** An additional reference plot, evaluated with separate scripts
+  (`*_martel`).
+- **Inputs:**
+  - RGB orthophoto;
+  - NIR band (20 cm);
+  - canopy height model (CHM = surface model − terrain model).
+- **Ground truth.** Manually delineated crown polygons with species, condition, and field-measured
+  height and DBH:
 
-Pipeline 1 performs individual tree crown delineation from UAV-derived RGB imagery using three
-deep learning frameworks:
+| Set | Crown polygons | Use |
+|---|---|---|
+| Training / validation | 449 | model training |
+| Test | 80 | independent evaluation |
+| Merged table | 529 | adds polygon area and crown radius; basis for the DBH models |
 
-- Detectree2 (Mask R-CNN)
-- U-Net–based Tree Crown Delineation (TCD)
-- DeepTrees
+The raw data are not included. The expected file layout is described in
+[`data_description/DATA_STRUCTURE.md`](data_description/DATA_STRUCTURE.md).
 
-### Training
-Training scripts were adapted from the original frameworks to:
-- log loss curves and convergence statistics
-- enable consistent comparison across models
-- export intermediate metrics for downstream R-based evaluation
+## Workflow
 
-Scripts:
-- `detectree2_train_instances_v4.3.1.py`
-- `training_tcd_rgb_v2.1.py`
+```
+Pipeline 1: crown detection           R: matching & detection metrics
+  Detectree2 (Mask R-CNN)  ─┐
+  TCD (U-Net)              ─┼─> crown polygons ─> 1:1 matching with GT (IoU ≥ 0.3)
+  DeepTrees                ─┘                     precision, recall, F1, mean IoU
+                                                     │
+Pipeline 2: per-crown modelling  <───────────────────┘
+  feature extraction (RGB, NIR, CHM) -> species & condition classifier (random forest)
+  -> height from CHM, species-specific DBH allometry
+                                                     │
+R: final statistics  <───────────────────────────────┘
+```
 
-### Inference
-Inference scripts generate crown polygons (GPKG) used as input for Pipeline 2.
-Minor modifications were applied to:
-- standardize output formats
-- ensure compatibility with feature extraction scripts
+### 1. Crown detection (`pipeline1_tree_detection/`)
 
-Scripts:
-- `detectree2_infer_instances_to_gpkg_for_v4.3.1.py`
-- `inference.py`
+All three models were trained on the same tiles. Seed, augmentation and the main training
+parameters were kept as similar as possible, so that the training curves can be compared.
 
----
+| Model | Framework | Scripts | Ran on |
+|---|---|---|---|
+| Detectree2 | Mask R-CNN (detectron2) | `detectree2/detectree2_train_instances_v4.3.1.py`, `detectree2/detectree2_infer_instances_to_gpkg_for_v4.3.1.py` | local |
+| TCD | U-Net, [TreeCrownDelineation](https://github.com/AWF-GAUG/TreeCrownDelineation) | `tcd_unet/training_tcd_rgb_v2.1.py`, `tcd_unet/inference.py` | local |
+| DeepTrees | DeepTrees | not included | cluster |
 
-## Pipeline 2 – Feature Extraction, Classification, and Allometric Modelling
+All inference scripts write the crown polygons as GeoPackage.
 
-Pipeline 2 operates at the level of detected tree crown polygons.
+For Mask R-CNN the IoU during training is not logged by default. Running the COCO evaluator on the
+full validation set ran out of memory. The Detectree2 training script therefore computes train
+and validation IoU in its own hook.
 
-### Feature Extraction
-For each crown polygon, spectral, textural, geometric, and height-related features are extracted.
-Feature extraction includes:
-- descriptive statistics (mean, sd)
-- percentile-based features
-- higher-order moments (skewness, kurtosis)
-- vegetation indices (NDVI, GNDVI, SAVI, VARI, EVI, MSI, NDWI)
-- GLCM texture metrics
+### 2. Detection metrics (`r_analysis/`)
 
-Script:
-- `Terminator_extractor_2.py`
+| Step | Script | Output |
+|---|---|---|
+| Training curves for all three models | `training_diagnostics/train_compare.R` | loss and IoU curves |
+| Matching detections to GT, separately for the training and test GT | `inference_comparison/inference_compare_1.R` | CSV with TP/FP/FN, precision, recall, mean IoU; GPKG with matched crowns |
+| Comparison across models, species and GT sets | `inference_comparison/inference_compare_2.R` | tables and figures |
+| The same for the Marteloscope plot | `inference_compare_1_martel.R`, `inference_compare_2_martel.R` | |
 
-### Classification
-Supervised classification is applied for:
-- tree species
-- tree condition
+The matched crowns (true positives) are the input for Pipeline 2.
 
-Scripts:
-- `art_zustand_klassifikator.py`
-- `chm_klassifikator.py`
+### 3. Per-crown modelling (`pipeline2_feature_modelling/`)
 
-### Integration
-Final integration combines outputs from multiple detection methods and supports
-both standard tiles and the Marteloscope reference plot.
+**Feature extraction** (`feature_extraction/feature_extractor.py`). For each crown polygon the
+script computes:
+- band statistics (mean, sd, percentiles, skewness, kurtosis);
+- vegetation indices (NDVI, GNDVI, SAVI, VARI, EVI, MSI, NDWI);
+- GLCM texture;
+- crown geometry and CHM height.
 
-Scripts:
-- `multimethod_integration_v7.py`
-- `multimethod_integration_v7_martel.py`
+**Classifiers** (`classification/`):
+- `art_zustand_klassifikator.py` trains random forests for species (`ba`, Baumart) and for
+  condition (`zustand`), with SMOTE for class balance.
+- `chm_klassifikator.py` trains a regression for tree height.
 
----
+**Integration** (`integration/multimethod_integration.py`, `_martel.py` for the Marteloscope).
+This script runs feature extraction, classification and the DBH estimate for each detection
+method. DBH comes from a species-specific log-log allometry with height and crown area:
 
-## R-Based Statistical Analysis
+  ln(DBH) = α + β_h · ln(h) + β_c · ln(A)
 
-All quantitative analyses and figure generation were performed in R.
+The parameters were fitted on the ground-truth trees.
 
-Included analyses:
-- training and validation diagnostics
-- inference comparison across models
-- allometric DBH and height evaluation
-- species-specific scatter analyses
-- Marteloscope vs UAV tile comparison
+DeepTrees is only part of the detection comparison. Pipeline 2 and the allometry use TCD and
+Detectree2.
 
-Scripts are organized by topic under `r_analysis/`.
+### 4. Final statistics (`r_analysis/allometry/`)
 
----
+- `allometric_compare.R`: predicted vs. measured height, crown area and DBH, per method and tile.
+- `scatter_height_dbh.R`: correlation overview.
+- `scatter_martel.R`: the same for the Marteloscope plot.
 
-## Reproducibility Notes
+## Repository layout
 
-- Python and R scripts were executed sequentially:
-  1. Pipeline 1 training
-  2. Pipeline 1 inference
-  3. Pipeline 2 feature extraction and modelling
-  4. R-based statistical evaluation
-- Environment details are provided in the `environment/` directory.
+```
+pipeline1_tree_detection/     detectree2/, tcd_unet/
+pipeline2_feature_modelling/  feature_extraction/, classification/, integration/
+r_analysis/                   training_diagnostics/, inference_comparison/, allometry/
+environment/                  pip requirements per environment, R sessionInfo
+data_description/             expected input/output data
+```
 
-## Processing Order
+## Environments
 
-The experimental workflow follows a strict sequential order.
+The models need incompatible library versions, so separate environments were used:
 
-1. **Pipeline 1 – Tree Crown Detection**
-   - The three detection models (Detectree2, TCD, DeepTrees) are trained independently.
-   - During training and inference, additional metrics and intermediate outputs are exported.
-   - Inference produces tree crown polygons (GeoPackage) for each method.
+| File | Used for |
+|---|---|
+| `requirements_pipe1_detectree2.txt` | Detectree2 training and inference |
+| `requirements_pipe1_tcd_training.txt` | TCD training (older PyTorch 1.12 / Lightning 1.2) |
+| `requirements_pipe1_tcd_inference.txt` | TCD inference |
+| `requirements_pipe1_deeptrees.txt` | DeepTrees |
+| `requirements_pipe2.txt` | Pipeline 2 |
+| `sessionInfo_R.txt` | R analyses |
 
-2. **Intermediate Evaluation and Matching (R)**
-   - Detection outputs are matched to ground-truth tree crowns.
-   - Object-based detection metrics (precision, recall, F1, IoU) are computed.
-   - These matched detection outputs serve as the input for Pipeline 2.
+## Notes
 
-3. **Pipeline 2 – Feature Extraction and Modelling**
-   - Feature extraction is performed on the matched crown polygons.
-   - Species classification, condition assessment, and allometric modelling are applied.
-   - Outputs are exported for final statistical evaluation.
-
-4. **Final Statistical Analysis (R)**
-   - Downstream results are analysed and visualised.
-   - Comparisons across detection methods, species, and study areas are performed.
-
-
----
-
-## License
-This repository is provided for academic and reproducibility purposes.
-
+- Input and output paths are set at the top of each script and point to my local folders. They
+  have to be adapted before running anything.
+- The scripts were run one after another in the order above. They are research code, not a
+  packaged tool.
+- `tcd_unet/inference.py` is adapted from the TreeCrownDelineation repository, and the Detectree2
+  scripts build on [detectree2](https://github.com/PatBall1/detectree2).
