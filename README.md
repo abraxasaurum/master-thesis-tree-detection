@@ -1,7 +1,14 @@
 # Master thesis: tree crown detection and downstream forest metrics
 
 Scripts for the experiments of my master thesis *"Evaluation of Tree Crown Delineation Models
-with Subsequent Species, Vitality, and Allometric Classification"*.
+for Downstream Inventory Outputs"*.
+
+> Theen, S. (2026). Evaluation of Tree Crown Delineation Models for Downstream Inventory Outputs.
+> Master's thesis, Forest Information Technology, Eberswalde University for Sustainable Development
+> (HNEE) and Warsaw University of Life Sciences (WULS–SGGW).
+> Supervisors: Prof. Dr. Luis Carlos Miranda, Dr. Sebastian Schnell.
+
+The full text is available on request.
 
 The thesis compares three deep-learning models for delineating individual tree crowns in UAV
 imagery, and then tests how well the detected crowns can be used further: for tree species,
@@ -127,6 +134,14 @@ The models need incompatible library versions, so separate environments were use
 | `requirements_pipe1_deeptrees.txt` | DeepTrees |
 | `requirements_pipe2.txt` | Pipeline 2 |
 | `sessionInfo_R.txt` | R analyses |
+
+## Related projects
+
+- [forest-diversity-drought](https://github.com/abraxasaurum/forest-diversity-drought): exploratory
+  pilot on forest diversity and drought. Module 1 uses the crown polygons of this thesis to look at
+  crown structure metrics.
+- [forest-drought-radar-hessen](https://github.com/abraxasaurum/forest-drought-radar-hessen): canopy
+  loss, radar and optical signals in the forests of Hessen.
 
 ## Notes
 
