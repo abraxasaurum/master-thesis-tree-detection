@@ -43,7 +43,7 @@ The raw data are not included. The expected file layout is described in
 ```
 Pipeline 1: crown detection           R: matching & detection metrics
   Detectree2 (Mask R-CNN)  ─┐
-  TCD (U-Net)              ─┼─> crown polygons ─> 1:1 matching with GT (IoU ≥ 0.3)
+  TCD (U-Net)              ─┼─> crown polygons ─> object-based matching with GT (IoU ≥ 0.3)
   DeepTrees                ─┘                     precision, recall, F1, mean IoU
                                                      │
 Pipeline 2: per-crown modelling  <───────────────────┘
@@ -55,8 +55,9 @@ R: final statistics  <───────────────────�
 
 ### 1. Crown detection (`pipeline1_tree_detection/`)
 
-All three models were trained on the same tiles. Seed, augmentation and the main training
-parameters were kept as similar as possible, so that the training curves can be compared.
+All three models were trained on the same tiles with the same batch size (4) and learning rate
+(1e-4). A fixed random seed (42) was set for TCD and DeepTrees; augmentation followed the
+defaults of each framework.
 
 | Model | Framework | Scripts | Ran on |
 |---|---|---|---|
