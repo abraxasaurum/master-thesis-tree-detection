@@ -1,3 +1,5 @@
+# Local export of the environment used for the thesis (pip freeze), not portable: entries of the form
+# 'package @ file:///...' point to conda build directories on the original machine and cannot be installed as they are.
 affine @ file:///home/conda/feedstock_root/build_artifacts/affine_1674245120525/work
 aiohappyeyeballs==2.4.4
 aiohttp==3.10.11

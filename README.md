@@ -10,6 +10,19 @@ for Downstream Inventory Outputs"*.
 
 The full text is available on request.
 
+## Key findings
+
+From the text of the thesis:
+
+- The quality of the crown outlines (mIoU) was a more informative predictor of downstream accuracy than
+  recall alone: errors in the crown geometry carried over into the features and into the allometric estimates.
+- Models with higher mIoU gave lower errors in the estimated diameter at breast height (DBH) and more
+  stable downstream results.
+- Detection accuracy was higher in the conifer tiles (pine, Douglas fir) than in the beech tile, consistent
+  with more crown overlap and less clear crown boundaries in beech.
+- DeepTrees was part of the detection comparison only. Because of its near-zero detection performance on
+  the held-out trees, Pipeline 2 and the allometry use Detectree2 and TCD.
+
 The thesis compares three deep-learning models for delineating individual tree crowns in UAV
 imagery, and then tests how well the detected crowns can be used further: for tree species,
 tree condition, height and diameter at breast height (DBH).
@@ -30,6 +43,10 @@ tree condition, height and diameter at breast height (DBH).
 |---|---|---|
 | Training / validation | 482 | model training |
 | Test | 80 | evaluation; tree-level split within the same tiles |
+
+Training and test trees come from the same three tiles; the split is made at tree level. The test
+therefore shows how the models transfer to unseen trees of the same stands and the same image
+acquisition, not to other stands, sites or sensors.
 | Total | 562 | three tiles: pine 292, Douglas fir 173, beech 97 |
 
 A merged attribute table adds polygon area and crown radius to the ground truth and is the
@@ -150,5 +167,8 @@ The models need incompatible library versions, so separate environments were use
   have to be adapted before running anything.
 - The scripts were run one after another in the order above. They are research code, not a
   packaged tool.
+- The files in `environment/` are local exports of the environments used (pip freeze). Many entries point
+  to local conda build directories (`package @ file:///...`), so the files are not portable as they are;
+  they document the versions used.
 - `tcd_unet/inference.py` is adapted from the TreeCrownDelineation repository, and the Detectree2
   scripts build on [detectree2](https://github.com/PatBall1/detectree2).

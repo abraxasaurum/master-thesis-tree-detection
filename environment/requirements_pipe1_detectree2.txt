@@ -1,3 +1,5 @@
+# Local export of the environment used for the thesis (pip freeze), not portable: entries of the form
+# 'package @ file:///...' point to conda build directories on the original machine and cannot be installed as they are.
 absl-py==2.3.1
 affine==3.0b1
 antlr4-python3-runtime==4.9.3
